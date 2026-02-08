@@ -1,0 +1,75 @@
+# ==============================================================================
+# Apache Hudi Flink Streaming Write - Default Pipeline Configuration
+# ==============================================================================
+# This file contains all tunable parameters for the streaming write pipeline.
+# Override values via CLI flags or environment variables.
+
+# --- Flink Environment ---
+flink:
+  checkpoint:
+    interval_ms: 30000          # Checkpoint every 30s -> triggers Hudi commit
+    timeout_ms: 120000          # Max time for a checkpoint to complete
+    min_pause_ms: 5000          # Min pause between checkpoints
+    mode: EXACTLY_ONCE          # EXACTLY_ONCE or AT_LEAST_ONCE
+  parallelism: 4                # Default job parallelism
+  restart:
+    strategy: fixed-delay       # fixed-delay, failure-rate, no-restart
+    attempts: 3
+    delay_ms: 10000
+
+# --- Hudi Table ---
+table:
+  name: "events"
+  type: COPY_ON_WRITE           # COPY_ON_WRITE or MERGE_ON_READ
+  path: "file:///tmp/hudi/events"
+  record_key: "uuid"
+  precombine_field: "ts"
+  partition_field: "partition"
+
+# --- Write Operation ---
+write:
+  operation: UPSERT             # INSERT, UPSERT, BULK_INSERT, DELETE
+  batch_size: 5000              # Records per bucket before flush
+  task_max_size_mb: 128         # Max buffer size per write task (MB)
+  tasks: 4                      # Write parallelism (0 = inherit from env)
+  pre_combine: true             # Enable deduplication before write
+
+# --- Index ---
+index:
+  type: FLINK_STATE             # FLINK_STATE, BUCKET, RECORD_INDEX
+  bucket_num: 4                 # Buckets per partition (for BUCKET index)
+
+# --- Bucket Assignment ---
+bucket_assign:
+  tasks: 0                      # Assignment parallelism (0 = inherit from write.tasks)
+
+# --- Compaction (MOR tables only) ---
+compaction:
+  async_enabled: true
+  trigger_strategy: NUM_COMMITS # NUM_COMMITS, TIME_ELAPSED, NUM_AND_TIME, NUM_OR_TIME
+  delta_commits: 5              # Commits between compactions
+  tasks: 0                      # Compaction parallelism (0 = inherit from write.tasks)
+
+# --- Clustering ---
+clustering:
+  async_enabled: false
+  schedule: false
+  tasks: 0
+
+# --- Hive Sync ---
+hive_sync:
+  enabled: false
+  db: "default"
+  table: "events"
+  mode: HMS                     # HMS, JDBC, GLUE
+
+# --- Data Source ---
+source:
+  type: kafka                   # kafka, datagen
+  kafka:
+    bootstrap_servers: "localhost:9092"
+    topic: "hudi-events"
+    group_id: "hudi-flink-writer"
+    start_offset: EARLIEST      # EARLIEST, LATEST, TIMESTAMP
+  datagen:
+    rows_per_second: 1000
